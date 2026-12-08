@@ -1,3 +1,5 @@
+import { FacultySearchPanel } from "./FacultySearchPanel";
+import { useAuth } from "../context/AuthContext";
 import { boardsText, skipsText } from "../utils/jobs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/endpoints";
@@ -30,6 +32,8 @@ const stillRunning = (x: { status: string; updated_at: string }, now = Date.now(
 
 /** Start a job search (POST /api/search) and watch each step. Past campaign runs (CLI, Claude Desktop) stay listed below. */
 export function RunsPage({ onRunning }: { onRunning: (n: number) => void }) {
+  const { accounts, me } = useAuth();
+  const canSearchFaculty = !accounts || me?.user.role === "admin";
   const toast = useToast();
   const { refresh } = useData();
   const [search, setSearch] = useState<SearchRecord>();
@@ -111,6 +115,7 @@ export function RunsPage({ onRunning }: { onRunning: (n: number) => void }) {
   return (
     <section className="view">
       {error && <Banner tone="bad">{error}</Banner>}
+      {canSearchFaculty && <FacultySearchPanel />}
       <div className="run">
         <div className="card prog">
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>

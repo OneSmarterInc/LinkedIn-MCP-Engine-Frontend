@@ -14,12 +14,13 @@ const ICONS: Record<Page, ReactElement> = {
   campaigns: <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="3"/><circle cx="10" cy="10" r=".8"/></svg>,
   runs: <svg viewBox="0 0 20 20"><path d="M6 4.5v11l9-5.5z"/></svg>,
   automation: <svg viewBox="0 0 20 20"><path d="M11 3L5 11h4.5L9 17l6-8h-4.5z"/></svg>,
+  keys: <svg viewBox="0 0 20 20"><circle cx="7" cy="10" r="3.5"/><path d="M10.5 10H17M14.5 10v2.5M16.5 10v2"/></svg>,
   users: <svg viewBox="0 0 20 20"><circle cx="8" cy="7" r="3"/><path d="M2.5 16c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="14.5" cy="8" r="2.2"/><path d="M14 11.8c2 .2 3.3 1.5 3.7 3.7"/></svg>,
 };
-const GROUP_BEFORE: Partial<Record<Page, string>> = { queue: "Work", campaigns: "Set up", users: "People" };
+const GROUP_BEFORE: Partial<Record<Page, string>> = { queue: "Outreach", campaigns: "Operations", keys: "Administration" };
 
-/** The dark left rail from the design: brand, the pages with counts, the Sheet status, and the signed-in person at the bottom. */
-export function Rail({ page, campaignCount, runningCount, onToggle, onNavigate, hide = [] }: { page: Page; campaignCount?: number; runningCount?: number; onToggle?: () => void; onNavigate?: () => void; hide?: readonly Page[] }) {
+/** Shared workspace navigation and account information. */
+export function Rail({ page, campaignCount, runningCount, expanded = true, mobile = false, onToggle, onNavigate, hide = [] }: { page: Page; campaignCount?: number; runningCount?: number; expanded?: boolean; mobile?: boolean; onToggle?: () => void; onNavigate?: () => void; hide?: readonly Page[] }) {
   const { rows, leftOut, settings, syncedAt } = useData();
   const { me, accounts, signOut } = useAuth();
   // New replies since this browser last opened Sent & replies; the page marks them seen.
@@ -38,17 +39,25 @@ export function Rail({ page, campaignCount, runningCount, onToggle, onNavigate, 
   const sentTotal = rows.filter((r) => ["Sent", "Replied", "Meeting Booked"].includes(r.status)).length;
   const live = settings ? (settings.DryRun ?? "TRUE").toUpperCase() === "FALSE" : undefined;
 
+  const toggleLabel = mobile ? "Close navigation" : expanded ? "Collapse sidebar" : "Expand sidebar";
+
   return (
-    <nav className="rail" aria-label="Sections">
+    <nav className={`rail${mobile ? " rail-mobile" : " rail-desktop"}`} aria-label="Sections">
       <div className="brand">
-        <span className="mark" aria-hidden="true">O</span><span>Outreach Console</span>
-        {onToggle && <button type="button" className="burger rail-burger" onClick={onToggle} aria-label="Hide menu"><span /><span /><span /></button>}
+        <span className="mark" aria-hidden="true">O</span><span className="brand-name">Outreach Console</span>
+        {onToggle && (
+          <button type="button" className="burger rail-burger" onClick={onToggle} aria-label={toggleLabel} title={toggleLabel} aria-expanded={mobile ? undefined : expanded} autoFocus={mobile}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              {mobile ? <path d="m6 6 12 12M18 6 6 18" /> : <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>}
+            </svg>
+          </button>
+        )}
       </div>
       {PAGES.filter((p) => !hide.includes(p)).map((p) => (
         <Fragment key={p}>
           {GROUP_BEFORE[p] && <div className="navlbl">{GROUP_BEFORE[p]}</div>}
-          <a className={`nav${page === p ? " active" : ""}`} href={`#${p}`} onClick={onNavigate} aria-current={page === p ? "page" : undefined}>
-            <span className="ic" aria-hidden="true">{ICONS[p]}</span>{PAGE_INFO[p].label} {counts[p] !== undefined && <span className="n">{counts[p]}</span>}
+          <a className={`nav${page === p ? " active" : ""}`} href={`#${p}`} aria-label={!expanded ? PAGE_INFO[p].label : undefined} title={!expanded ? PAGE_INFO[p].label : undefined} onClick={onNavigate} aria-current={page === p ? "page" : undefined}>
+            <span className="ic" aria-hidden="true">{ICONS[p]}</span><span className="nav-name">{PAGE_INFO[p].label}</span> {counts[p] !== undefined && <span className="n">{counts[p]}</span>}
           </a>
         </Fragment>
       ))}

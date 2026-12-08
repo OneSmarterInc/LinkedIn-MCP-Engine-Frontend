@@ -236,3 +236,18 @@ export interface Settings {
   values: Record<string, string>;
   fields: { key: string; default: string; help: string }[];
 }
+
+// ---- SerpApi keys ----
+export type SerpKeyStatus = "unknown" | "active" | "used_up" | "invalid";
+export type SearchService = "serpapi" | "serper";
+export interface SerpKey {
+  id: string; label: string; service: SearchService; last4: string; enabled: boolean; status: SerpKeyStatus;
+  searches_left: number | null; searches_per_month: number | null; used_up_until: string | null;
+  checked_at: string | null; last_error: string | null; created_at: string;
+}
+export interface EnvKey { label: string; service: SearchService; last4: string; status: SerpKeyStatus; searches_left: number | null; last_error: string | null }
+export interface SerpKeyList {
+  keys: SerpKey[];
+  env_keys: EnvKey[];
+  services: Array<{ name: SearchService; label: string }>;
+}

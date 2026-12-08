@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getToken, setToken, UNAUTHORIZED_EVENT } from "./api/client";
 import { api } from "./api/endpoints";
 import type { LoginNext, Me } from "./api/types";
@@ -18,6 +18,7 @@ import { QueuePage } from "./pages/QueuePage";
 import { RunsPage } from "./pages/RunsPage";
 import { SentPage } from "./pages/SentPage";
 import { UsersPage } from "./pages/UsersPage";
+import { SerpKeysPage } from "./pages/SerpKeysPage";
 import { ADMIN_PAGES, PAGE_INFO, PAGES } from "./pages/routes";
 
 type Gate = "checking" | "down" | "token" | "signin" | "register" | "forgot" | "reset" | "enroll" | "totp" | "ready";
@@ -145,26 +146,51 @@ function Console() {
   // Keep "who am I" fresh: the pending-users badge and role changes made by another admin show within a minute or on navigation.
   const { refreshMe } = useAuth();
   useEffect(() => { if (!accounts) return; void refreshMe(); const t = setInterval(() => void refreshMe(), 60_000); return () => clearInterval(t); }, [accounts, refreshMe, page]);
-  // Sidebar open/closed. Remembered per browser; starts closed on narrow screens.
-  const [navOpen, setNavOpen] = useState<boolean>(() => {
-    try { const v = localStorage.getItem("nav-open"); if (v) return v === "1"; } catch { /* private window */ }
-    return !window.matchMedia("(max-width: 860px)").matches;
+  const [railExpanded, setRailExpanded] = useState(() => {
+    try { return localStorage.getItem("nav-open") !== "0"; } catch { return true; }
   });
-  const toggleNav = () => setNavOpen((v) => { try { localStorage.setItem("nav-open", v ? "0" : "1"); } catch { /* ignore */ } return !v; });
-  const closeNavOnMobile = () => { if (window.matchMedia("(max-width: 860px)").matches) setNavOpen(false); };
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const navDrawer = useRef<HTMLDialogElement>(null);
+  const toggleRail = () => {
+    const expanded = !railExpanded;
+    setRailExpanded(expanded);
+    try { localStorage.setItem("nav-open", expanded ? "1" : "0"); } catch { /* private window */ }
+  };
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 861px)");
+    const closeDrawer = () => { if (desktop.matches) navDrawer.current?.close(); };
+    desktop.addEventListener("change", closeDrawer);
+    return () => desktop.removeEventListener("change", closeDrawer);
+  }, []);
+
+  const railProps = { page, campaignCount, runningCount, hide: isAdmin ? [] : ADMIN_PAGES };
 
   useEffect(() => { document.title = `${info.title} · Outreach Console`; }, [info.title]);
 
   return (
-    <div className={`app ${navOpen ? "nav-open" : "nav-closed"}`}>
-      {navOpen && <div className="navscrim" onClick={toggleNav} />}
-      <Rail page={page} campaignCount={campaignCount} runningCount={runningCount} onToggle={toggleNav} onNavigate={closeNavOnMobile} hide={isAdmin ? [] : ADMIN_PAGES} />
+    <div className={`app${railExpanded ? "" : " rail-compact"}`}>
+      <Rail {...railProps} expanded={railExpanded} onToggle={toggleRail} />
+      <dialog
+        id="mobile-navigation"
+        className="mobile-navigation"
+        aria-label="Workspace navigation"
+        ref={navDrawer}
+        onClose={() => setDrawerOpen(false)}
+        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        {drawerOpen && <Rail {...railProps} mobile onToggle={() => navDrawer.current?.close()} onNavigate={() => navDrawer.current?.close()} />}
+      </dialog>
       <div className="main">
         <Topbar
-          navOpen={navOpen} onToggleNav={toggleNav}
+          navOpen={drawerOpen}
+          onToggleNav={() => {
+            navDrawer.current?.showModal();
+            setDrawerOpen(true);
+          }}
           title={info.title} subtitle={info.subtitle}
           query={query} onQuery={setQuery} showSearch={page === "jobs" || page === "pipeline" || page === "sent"}
-          showRefresh={page !== "users"}
+          showRefresh={page !== "users" && page !== "keys"}
           onRefresh={() => refresh(true)}
         />
         <main className="content">
@@ -175,6 +201,7 @@ function Console() {
           {page === "campaigns" && <CampaignsPage />}
           {page === "runs" && <RunsPage onRunning={setRunningCount} />}
           {page === "automation" && <AutomationPage />}
+          {page === "keys" && (isAdmin ? <SerpKeysPage /> : <Banner tone="warn">Only an administrator can see this page.</Banner>)}
           {page === "users" && (isAdmin ? <UsersPage /> : <Banner tone="warn">Only an administrator can see this page.</Banner>)}
         </main>
       </div>

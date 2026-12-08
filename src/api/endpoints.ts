@@ -1,7 +1,7 @@
 import { request } from "./client";
 import type {
   AuditRow, AuthUser, Campaign, CampaignBody, CampaignDetail, CampaignSummary, Health, LeftOutRow, LoginNext, Me, PipelineRow, Role, RunSummary, RunView,
-  SearchDefaults, SearchListItem, SearchRecord, Settings, Summary,
+  SearchDefaults, SearchListItem, SearchRecord, SerpKeyList, Settings, Summary,
 } from "./types";
 
 /**
@@ -71,4 +71,11 @@ export const api = {
   // ---- settings (the Config tab AutoBooker reads) ----
   settings: () => request<Settings>("GET", "/api/settings"),
   saveSettings: (patch: Record<string, string | number | boolean>) => request<{ values: Record<string, string> }>("PUT", "/api/settings", patch),
+
+  // ---- SerpApi keys (admin) ----
+  serpKeys: () => request<SerpKeyList>("GET", "/api/serpapi-keys"),
+  checkSerpKeys: () => request<SerpKeyList>("POST", "/api/serpapi-keys/check", {}),
+  addSerpKey: (label: string, key: string, service: string) => request<SerpKeyList>("POST", "/api/serpapi-keys", { label, key, service }),
+  updateSerpKey: (id: string, b: { label?: string; enabled?: boolean }) => request<SerpKeyList>("PATCH", `/api/serpapi-keys/${e(id)}`, b),
+  deleteSerpKey: (id: string) => request<SerpKeyList>("POST", `/api/serpapi-keys/${e(id)}/delete`, {}),
 };
